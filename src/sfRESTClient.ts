@@ -40,8 +40,8 @@ type RRCacheEntry = { w: number, v: string | number | boolean };
 export type CoordinateWithSize = {top:number,left:number,width:number,height:number};
 
 export type UploadMode = "catalog"|"ContactData"|"ContactPhoto"|"doc"|"SitePhoto"|"template";
-/** 37524: Classic = ClickOnce sfLink (.application links); New = MSIX sfLink (sflink: links) */
-export type sfLinkKind = "Classic" | "New";
+/** 37524: ClickOnce sfLink (.application links) or MSIX sfLink (sflink: links) */
+export type sfLinkKind = "ClickOnce" | "MSIX";
 export type SFRESTClientOptions = {
     /** @default  33000 (about 33 seconds) */
     BasicPingServerInterval: number,
@@ -4179,14 +4179,14 @@ public CreateButtonElement(withClass: undefined | string, withTip:string|undefin
 
     /**
      * 37524: which sfLink this browser launches.
-     * - The server predates 37524 (no sfLinkClickOnce in the WCC): Classic.
-     * - The site no longer publishes ClickOnce sfLink: New (MSIX), whatever the user chose.
-     * - Otherwise the choice stored in this browser, Classic unless set.
+     * - The server predates 37524 (no sfLinkClickOnce in the WCC): ClickOnce.
+     * - The site no longer publishes ClickOnce sfLink: MSIX, whatever the user chose.
+     * - Otherwise the choice stored in this browser, ClickOnce unless set.
      */
     public sfLinkMode(): sfLinkKind {
         const ClickOncePublished = sfRestClient._WCC["sfLinkClickOnce"];
-        if (typeof ClickOncePublished === "undefined") return "Classic";
-        if (!ClickOncePublished) return "New";
+        if (typeof ClickOncePublished === "undefined") return "ClickOnce";
+        if (!ClickOncePublished) return "MSIX";
         return this.GetsfLinkChoice();
     }
 
@@ -4195,9 +4195,9 @@ public CreateButtonElement(withClass: undefined | string, withTip:string|undefin
         return sfRestClient._WCC["sfLinkClickOnce"] === true;
     }
 
-    /** The sfLink this browser's user chose (stored per browser, like the theme); Classic unless set */
+    /** The sfLink this browser's user chose (stored per browser, like the theme); ClickOnce unless set */
     public GetsfLinkChoice(): sfLinkKind {
-        return localStorage.getItem(sfRestClient._z.lsKeys.sflink_choice) === "New" ? "New" : "Classic";
+        return localStorage.getItem(sfRestClient._z.lsKeys.sflink_choice) === "MSIX" ? "MSIX" : "ClickOnce";
     }
 
     /** Stores the user's sfLink choice for this browser */
@@ -4249,7 +4249,7 @@ public CreateButtonElement(withClass: undefined | string, withTip:string|undefin
                 text: "Use Classic sfLink",
                 "id": "btnClassicSFLink",
                 click: function () {
-                    RESTClient.SetsfLinkChoice("Classic");
+                    RESTClient.SetsfLinkChoice("ClickOnce");
                     self.$(this).dialog("close");
                     RESTClient.jqAlert("You are back on classic sfLink. Please try your action again.", "sfLink");
                 }
@@ -4290,7 +4290,7 @@ public CreateButtonElement(withClass: undefined | string, withTip:string|undefin
             return;
         }
         // MSIX sfLink opens through the sflink: scheme; the ClickOnce browser extension plays no part
-        if (RESTClient.sfLinkMode() === "Classic" && !top.ClickOnceExtension.HasDotNetApplicationExtension() ) {
+        if (RESTClient.sfLinkMode() === "ClickOnce" && !top.ClickOnceExtension.HasDotNetApplicationExtension() ) {
             var DialogButtons = [];
             DialogButtons.push(
                 {
@@ -4380,7 +4380,7 @@ public CreateButtonElement(withClass: undefined | string, withTip:string|undefin
         var innerDelay = 255 + (BrowserExtensionChecker.browser.isEdge ? 789 : 0);
         // 37524: a running sfLink gets openURL through the hub either way; only launching one differs.
         // MSIX sfLink is launched by the sflink: scheme with the same, absolute, URL as its payload.
-        if (RESTClient.sfLinkMode() === "New") xscript = `top.location.href = 'sflink:${openURL}';top.sfClient.sfLinkAwaitStart();`;
+        if (RESTClient.sfLinkMode() === "MSIX") xscript = `top.location.href = 'sflink:${openURL}';top.sfClient.sfLinkAwaitStart();`;
         else xscript = `top.location.href = '${openURL}';`;
         // afterOpenArg: boolean/true: closes document page; false/0: posts back default refresh; ['e','a']: posts back e with a;
         if (RESTClient.IsDocumentPage() && typeof afterOpenArg === "boolean" && afterOpenArg) {
