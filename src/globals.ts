@@ -65,6 +65,8 @@ declare global {
             onApplicationStart: StringThenVoid;
             onFlushClientDV: FlushClientDV;
             onFlushClientResource: FlushClientResource;
+            /** 37524: sfLink for this login session has connected to the hub */
+            sfLinkPeerConnected: SimpleMethod;
             systemNotificationHasChanged: any;
             systemWideUserNotification: any;
             tickleSession:SimpleMethod;

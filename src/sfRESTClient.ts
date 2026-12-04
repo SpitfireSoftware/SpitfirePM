@@ -40,6 +40,8 @@ type RRCacheEntry = { w: number, v: string | number | boolean };
 export type CoordinateWithSize = {top:number,left:number,width:number,height:number};
 
 export type UploadMode = "catalog"|"ContactData"|"ContactPhoto"|"doc"|"SitePhoto"|"template";
+/** 37524: Classic = ClickOnce sfLink (.application links); New = MSIX sfLink (sflink: links) */
+export type sfLinkKind = "Classic" | "New";
 export type SFRESTClientOptions = {
     /** @default  33000 (about 33 seconds) */
     BasicPingServerInterval: number,
@@ -4172,6 +4174,103 @@ public CreateButtonElement(withClass: undefined | string, withTip:string|undefin
         return top?.ClickOnceExtension.HasDotNetApplicationExtension()!;
     }
 
+    /** 37524: the page that installs MSIX sfLink (ADR 0005, decision 6) */
+    public static readonly sfLinkInstallURL = "https://sflink.spitfirepm.com/";
+
+    /**
+     * 37524: which sfLink this browser launches.
+     * - The server predates 37524 (no sfLinkClickOnce in the WCC): Classic.
+     * - The site no longer publishes ClickOnce sfLink: New (MSIX), whatever the user chose.
+     * - Otherwise the choice stored in this browser, Classic unless set.
+     */
+    public sfLinkMode(): sfLinkKind {
+        const ClickOncePublished = sfRestClient._WCC["sfLinkClickOnce"];
+        if (typeof ClickOncePublished === "undefined") return "Classic";
+        if (!ClickOncePublished) return "New";
+        return this.GetsfLinkChoice();
+    }
+
+    /** @returns true while the site still publishes ClickOnce sfLink, so the user may choose */
+    public sfLinkChoiceAllowed(): boolean {
+        return sfRestClient._WCC["sfLinkClickOnce"] === true;
+    }
+
+    /** The sfLink this browser's user chose (stored per browser, like the theme); Classic unless set */
+    public GetsfLinkChoice(): sfLinkKind {
+        return localStorage.getItem(sfRestClient._z.lsKeys.sflink_choice) === "New" ? "New" : "Classic";
+    }
+
+    /** Stores the user's sfLink choice for this browser */
+    public SetsfLinkChoice(choice: sfLinkKind): void {
+        localStorage.setItem(sfRestClient._z.lsKeys.sflink_choice, choice);
+    }
+
+    /** Wait this long after launching MSIX sfLink for it to connect before saying it didn't start */
+    protected static readonly _sfLinkStartWaitMS = 15000;
+    protected static _sfLinkStartTimerID: number | undefined = undefined;
+    protected static _sfLinkDidNotStartPanel: JQuery<HTMLDivElement> | undefined = undefined;
+
+    /** Called after an sflink: link is fired; shows the "sfLink didn't start" panel unless sfLink connects in time */
+    public sfLinkAwaitStart(): void {
+        if (sfRestClient._sfLinkStartTimerID) clearTimeout(sfRestClient._sfLinkStartTimerID);
+        sfRestClient._sfLinkStartTimerID = setTimeout(() => {
+            sfRestClient._sfLinkStartTimerID = undefined;
+            this.sfLinkDidNotStart();
+        }, sfRestClient._sfLinkStartWaitMS) as unknown as number;
+    }
+
+    /** Hub signal: sfLink for this session connected. Cancels the wait and closes the panel if it is showing. */
+    public sfLinkStarted(): void {
+        if (sfRestClient._sfLinkStartTimerID) {
+            clearTimeout(sfRestClient._sfLinkStartTimerID);
+            sfRestClient._sfLinkStartTimerID = undefined;
+        }
+        const $Panel = sfRestClient._sfLinkDidNotStartPanel;
+        sfRestClient._sfLinkDidNotStartPanel = undefined;
+        if ($Panel) {
+            try { $Panel.dialog("close"); } catch (x) { /* already closed */ }
+        }
+    }
+
+    /** Offers to install sfLink or, while the site still publishes ClickOnce sfLink, to switch back to it */
+    protected sfLinkDidNotStart(): void {
+        const RESTClient = this;
+        const DialogButtons = [];
+        DialogButtons.push({
+            text: "Install sfLink",
+            "id": "btnInstallSFLink",
+            click: function () {
+                window.open(sfRestClient.sfLinkInstallURL, "_blank");
+                self.$(this).dialog("close");
+            }
+        });
+        if (RESTClient.sfLinkChoiceAllowed()) {
+            DialogButtons.push({
+                text: "Use Classic sfLink",
+                "id": "btnClassicSFLink",
+                click: function () {
+                    RESTClient.SetsfLinkChoice("Classic");
+                    self.$(this).dialog("close");
+                    RESTClient.jqAlert("You are back on classic sfLink. Please try your action again.", "sfLink");
+                }
+            });
+        }
+        DialogButtons.push({
+            text: "Close",
+            "id": "btnCloseSFLink",
+            click: function () {
+                self.$(this).dialog("close");
+            }
+        });
+        let m = "sfLink did not start. If your browser asked whether to open sfLink, choose Open. ";
+        m += "<br/><br/>If sfLink is not installed on this computer, use Install sfLink";
+        m += RESTClient.sfLinkChoiceAllowed() ? ", or switch back to classic sfLink." : ".";
+        const $A = RESTClient.jqAlert(m, "sfLink didn't start");
+        $A.dialog('option', 'buttons', DialogButtons);
+        $A.on("dialogclose", () => { if (sfRestClient._sfLinkDidNotStartPanel === $A) sfRestClient._sfLinkDidNotStartPanel = undefined; });
+        sfRestClient._sfLinkDidNotStartPanel = $A;
+    }
+
     /** Creates an exchange token and calls OpenWindowsLinkHelper() */
     public FollowLinkViaSFLink(targetURL: string, afterOpenArg? : boolean | string | [string,string] | Function, autoCloseDoc?:boolean) : void {
         this.heartbeat();
@@ -4190,7 +4289,8 @@ public CreateButtonElement(withClass: undefined | string, withTip:string|undefin
             setTimeout(RetryLater, 222);
             return;
         }
-        if (!top.ClickOnceExtension.HasDotNetApplicationExtension() ) {
+        // MSIX sfLink opens through the sflink: scheme; the ClickOnce browser extension plays no part
+        if (RESTClient.sfLinkMode() === "Classic" && !top.ClickOnceExtension.HasDotNetApplicationExtension() ) {
             var DialogButtons = [];
             DialogButtons.push(
                 {
@@ -4278,7 +4378,10 @@ public CreateButtonElement(withClass: undefined | string, withTip:string|undefin
         var xscript = "";
         var innerScript = "";
         var innerDelay = 255 + (BrowserExtensionChecker.browser.isEdge ? 789 : 0);
-        xscript = `top.location.href = '${openURL}';`;
+        // 37524: a running sfLink gets openURL through the hub either way; only launching one differs.
+        // MSIX sfLink is launched by the sflink: scheme with the same, absolute, URL as its payload.
+        if (RESTClient.sfLinkMode() === "New") xscript = `top.location.href = 'sflink:${openURL}';top.sfClient.sfLinkAwaitStart();`;
+        else xscript = `top.location.href = '${openURL}';`;
         // afterOpenArg: boolean/true: closes document page; false/0: posts back default refresh; ['e','a']: posts back e with a;
         if (RESTClient.IsDocumentPage() && typeof afterOpenArg === "boolean" && afterOpenArg) {
             innerScript = "top.ResetUnsavedChanges();";
@@ -6116,9 +6219,16 @@ public CreateButtonElement(withClass: undefined | string, withTip:string|undefin
                 else if (resourceType === "*") {
                     // mostly for webix  LV tables
                     sessionStorage.clear();  // this also flushes all DV's
+                    // the user's sfLink choice is a setting, not cache: a flush must not move them to the other sfLink
+                    const sfLinkChoice = localStorage.getItem(sfRestClient._z.lsKeys.sflink_choice);
                     localStorage.clear();
+                    if (sfLinkChoice) localStorage.setItem(sfRestClient._z.lsKeys.sflink_choice, sfLinkChoice);
                     PartStorageData.ClearCache();
                 }
+            };
+            sfHub.client.sfLinkPeerConnected = function () {
+                console.log(`${new Date().toSFLogTimeString()} sfPMSHub: Signal.sfLinkPeerConnected`);
+                top?.sfClient.sfLinkStarted();
             };
             sfHub.client.tickleSession = function () {
                 console.log(`${new Date().toSFLogTimeString()} sfPMSHub: Signal.tickleSession`);
@@ -6890,7 +7000,8 @@ public CreateButtonElement(withClass: undefined | string, withTip:string|undefin
     protected static _z: any = {
         lsKeys: {
              api_session_permits_map: "sfUCFunctionNameMap",
-             api_icon_map: "sfIconMap"
+             api_icon_map: "sfIconMap",
+             sflink_choice: "sfLinkChoice"
         },
         WCCLoaded: false,
         XternalScriptsLoaded: false
