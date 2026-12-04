@@ -17,7 +17,7 @@ export class AccountClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -768,7 +768,7 @@ export class ActionItemsClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -1157,7 +1157,7 @@ export class AlertsClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -1506,7 +1506,7 @@ export class LookupClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -2706,7 +2706,7 @@ export class ARRClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -2925,7 +2925,7 @@ export class CatalogClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -5824,6 +5824,152 @@ export class CatalogClient extends APIClientBase {
         }
         return Promise.resolve<XferFilesStatus | null>(null as any);
     }
+
+    /**
+     * Grants one direct upload of a known file to a document
+     */
+    postUploadGrant(grantRequest: UploadGrantRequest): Promise<UploadGrantResponse | null> {
+        let url_ = this.baseUrl + "/api/catalog/upload-grant";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(grantRequest);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.transformOptions(options_).then(transformedOptions_ => {
+            return this.http.fetch(url_, transformedOptions_);
+        }).then((_response: Response) => {
+            return this.transformResult(url_, _response, (_response: Response) => this.processPostUploadGrant(_response));
+        });
+    }
+
+    protected processPostUploadGrant(response: Response): Promise<UploadGrantResponse | null> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as UploadGrantResponse;
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return throwException("File name, size or SHA-256 not acceptable", status, _responseText, _headers, result400);
+            });
+        } else if (status === 401) {
+            return response.text().then((_responseText) => {
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return throwException("Not currently authenticated", status, _responseText, _headers, result401);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return throwException("No user identity, or the user may not attach files to this document now", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return throwException("Document not found", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return throwException("An attachment of that name is checked out by someone else", status, _responseText, _headers, result409);
+            });
+        } else if (status === 500) {
+            return response.text().then((_responseText) => {
+            let result500: any = null;
+            result500 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return throwException("Unexpected failure", status, _responseText, _headers, result500);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<UploadGrantResponse | null>(null as any);
+    }
+
+    /**
+     * Attaches one file under an upload grant
+     */
+    postGrantedUpload(): Promise<XferFilesStatus | null> {
+        let url_ = this.baseUrl + "/api/catalog/upload-granted";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.transformOptions(options_).then(transformedOptions_ => {
+            return this.http.fetch(url_, transformedOptions_);
+        }).then((_response: Response) => {
+            return this.transformResult(url_, _response, (_response: Response) => this.processPostGrantedUpload(_response));
+        });
+    }
+
+    protected processPostGrantedUpload(response: Response): Promise<XferFilesStatus | null> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as XferFilesStatus;
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return throwException("The body is not the granted file (size or SHA-256 differs), or is a partial (Content-Range) request", status, _responseText, _headers, result400);
+            });
+        } else if (status === 401) {
+            return response.text().then((_responseText) => {
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return throwException("No grant, a grant that is not authentic, or one whose 3 minutes to start have passed", status, _responseText, _headers, result401);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return throwException("Document not found", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return throwException("The grant has been used, or the document\'s attachments changed since it was issued", status, _responseText, _headers, result409);
+            });
+        } else if (status === 500) {
+            return response.text().then((_responseText) => {
+            let result500: any = null;
+            result500 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return throwException("Unexpected failure", status, _responseText, _headers, result500);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<XferFilesStatus | null>(null as any);
+    }
 }
 
 export class ConfigClient extends APIClientBase {
@@ -5834,7 +5980,7 @@ export class ConfigClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -14898,7 +15044,7 @@ export class ContactClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -15627,7 +15773,7 @@ export class DocumentToolsClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -23246,7 +23392,7 @@ export class ExcelToolsClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -23910,7 +24056,7 @@ export class ProjectToolsClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -25796,7 +25942,7 @@ export class ProjectDocListClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -26072,7 +26218,7 @@ export class ProjectKPIClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -26144,7 +26290,7 @@ export class ProjectTeamClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -26601,7 +26747,7 @@ export class ProjectsClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -27041,7 +27187,7 @@ export class SessionClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -28792,7 +28938,7 @@ export class SystemClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -30783,7 +30929,7 @@ export class UICFGClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -31184,7 +31330,7 @@ export class XTSClient extends APIClientBase {
     constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
         super();
         this.http = http ? http : window as any;
-        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfPMS", baseUrl);
+        this.baseUrl = this.getBaseUrl("https://dev.spitfirepm.com:8443/sfpms", baseUrl);
     }
 
     /**
@@ -35301,11 +35447,11 @@ Named per the house convention so the client uses it instead of resolving its ow
 export interface DocTypeEntry {
     /** Row key (xsfDocType) */
     DocTypeKey?: string;
-    /** Document type name */
+    /** Document type name; unique (AK_Table1).  Editable only on a custom (site) type. */
     DocType: string;
     /** Site-specific display name */
     SiteName?: string | undefined;
-    /** Product this doc type belongs to */
+    /** Product this doc type belongs to (one character; 'S' for a site type) */
     Product: string;
     /** Dashboard placement flag */
     OnDashboard: string;
@@ -35315,13 +35461,13 @@ export interface DocTypeEntry {
     CheckCompliance?: boolean;
     /** Show on the project dashboard */
     ProjectDashboard?: boolean | undefined;
-    /** Allow new-from-dashboard */
+    /** Allow new-from-dashboard ("Create on Project") */
     NewFromDashboard?: boolean | undefined;
     /** Plan room enabled */
     PlanRoom?: boolean;
     /** Cloud sync enabled */
     CloudSync?: boolean;
-    /** Active flag */
+    /** Active flag (Spitfire-wide) */
     Active?: boolean;
     /** Active at the site level */
     SiteActive?: boolean;
@@ -35332,7 +35478,7 @@ export interface DocTypeEntry {
     /** Inbound email subject id (computed) */
     EmailSubjID?: string | undefined;
     /** Direct inbound email mode (computed) */
-    DirectInboundMode: string;
+    DirectInboundMode?: string | undefined;
     /** Whether items can carry attachments (computed) */
     ItemAttachments?: boolean;
     /** Whether web routing is limited (computed) */
@@ -35343,6 +35489,12 @@ export interface DocTypeEntry {
     ProjectIsOptional?: boolean;
     /** Whether the document is created from its parent (computed) */
     CreateFromParent?: boolean;
+    /** Whether document numbers are unique across projects rather than per project (computed) */
+    CrossProjectNumbering?: boolean;
+    /** 37471 - Read-only: true for a custom (site-defined) type, false for one Spitfire distributes.  The classic
+tool's "Custom" column (IsSiteDT): only a custom type may have its DocType name changed.  Not a DocTypeList
+column; the controller fills it (sfDocTypeIdentifiers.DocTypeFromKey == _None). */
+    readonly IsCustom?: boolean;
     /** eTag */
     ETag?: string | undefined;
 }
@@ -38407,42 +38559,79 @@ export interface RouteActionInfo2 {
 export interface RouteActionInfo extends RouteActionInfo2 {
 }
 
-/** A single rule.  Mirrors the RuleList table in LVData.xsd; consumed by the System Admin Dashboard Rule Maintenance tool.  (Named RuleEntry to avoid a member/type-name clash.) */
+/** A single rule (the classic tool's "Rule Group").  Mirrors the RuleList table in LVData.xsd; consumed by the System Admin Dashboard Rule Maintenance tool.  (Named RuleEntry to avoid a member/type-name clash.) */
 export interface RuleEntry {
     /** Row key (xsfRule) */
     RuleKey?: string;
-    /** Rule name */
+    /** Rule name; unique (AK_xsfRule) */
     RuleName: string;
-    /** Filter info describing when the rule applies */
+    /** What the items' FilterValue holds, which decides the filter editor: DocTypeKey, AlertTypeKey, ComplianceTypeKey,
+VendorId, CodeSetFilter, Subtype, String, or empty for no filter. */
     FilterInfo?: string | undefined;
-    /** Result data type */
+    /** Result data type for every item of the rule (code set RuleResultType), or "varies" when the item's
+test value decides it (see RuleItem.ResultType). */
     ResultType?: string | undefined;
-    /** Description */
+    /** Description (may hold HTML, in which case the classic tool refuses to edit the row)
+            Your site may allow fewer characters than the data model allows.
+             */
     Description?: string | undefined;
+    /** 37472 - Read-only: number of items under the rule.  Not a RuleList column; the controller fills it. */
+    readonly ItemCount?: number | undefined;
+    /** 37472 - Read-only: number of validation issues across the rule's items (p_ValidateRuleEntries); the classic
+tool shows a warning icon on the rule when this is above zero.  Not a RuleList column; the controller fills it. */
+    readonly WarningCount?: number | undefined;
     /** eTag */
     ETag?: string | undefined;
 }
 
-/** A single rule item (test/result row under a rule).  Mirrors the RuleItems table in LVData.xsd; consumed by the System Admin Dashboard Rule Maintenance tool. */
+/** A single rule item (test/result row under a rule).  Mirrors the RuleItems table in LVData.xsd; consumed by the System Admin Dashboard Rule Maintenance tool. Alternate key: RuleKey + TestValue + FilterValue + IsDistributed (AK_xsfRuleItem). */
 export interface RuleItem {
     /** Row key (xsfRuleItem) */
     RuleItemKey?: string;
     /** Owning rule (xsfRule) */
     RuleKey?: string;
-    /** Whether this item is distributed (computed) */
+    /** Whether Spitfire distributes this item.  A distributed item is never edited or deleted; a site overrides
+it with its own item of the same test and filter value. */
     IsDistributed?: boolean;
-    /** Whether this item is immutable (computed) */
+    /** Whether a distributed item may not be overridden by a site item */
     Immutable?: boolean;
-    /** Value to test against */
+    /** Value to test against (the item's name within the rule).  A trailing ".NN" marks a continuation of the
+same item (result values longer than the column allow); must not begin with "sf". */
     TestValue: string;
-    /** Filter value */
+    /** Filter value; its meaning (a doc type key, a vendor id, a code...) comes from RuleEntry.FilterInfo */
     FilterValue?: string | undefined;
-    /** Result value when the test matches */
+    /** Result value when the test matches; its format comes from ResultType */
     ResultValue?: string | undefined;
-    /** Purpose / notes */
+    /** Purpose / notes
+            Your site may allow fewer characters than the data model allows.   
+             */
     Purpose?: string | undefined;
-    /** Evaluation weight (computed) */
+    /** Evaluation weight (computed: 2 when there is no filter value, +1 when distributed) */
     Weight?: number | undefined;
+    /** 37472 - Read-only: the result type that applies to this item, which decides the result editor: the rule's
+ResultType unless it is "varies", then the matching RuleItemValidation row's ResultType, then the
+RuleTestValueResultType display value, then "String" (the classic RowResultType).  Values include Boolean,
+DocTypeKey, LoginUserKey, JSON, Integer and the other names p_ValidateRuleEntries accepts.
+Not a RuleItems column; the controller fills it. */
+    readonly ResultType?: string | undefined;
+    /** 37472 - Read-only: the filter type that applies to this item (the matching RuleItemValidation row's
+FilterType, else the rule's FilterInfo, else "String"; the classic RowFilterType).
+Not a RuleItems column; the controller fills it. */
+    readonly FilterType?: string | undefined;
+    /** 37472 - Read-only: display text for FilterValue when it is a key (doc type site name, alert type name,
+compliance type name, vendor name); otherwise null.  Not a RuleItems column; the controller fills it. */
+    readonly FilterValue_dv?: string | undefined;
+    /** 37472 - Read-only: display text for ResultValue when it is a key (doc type site name, user or role name);
+otherwise null.  Not a RuleItems column; the controller fills it. */
+    readonly ResultValue_dv?: string | undefined;
+    /** 37472 - Read-only: the first validation issue p_ValidateRuleEntries reports for the item, with "..." appended
+when there are more; empty when the item is valid (the classic warning icon).  Not a RuleItems column; the
+controller fills it, and only after a save (an unsaved edit shows "Save to revalidate"). */
+    readonly Warning?: string | undefined;
+    /** 37472 - Read-only: true when the item may be continued (a ".NN" item added to carry the rest of a long result
+value: the rule's validation row allows continuations and this is the last one).  Not a RuleItems column;
+the controller fills it (the classic CanContinueItem). */
+    readonly CanContinue?: boolean;
     /** eTag */
     ETag?: string | undefined;
 }
@@ -39121,6 +39310,20 @@ export interface UniReference {
     Active?: boolean;
     /** eTag */
     ETag?: string | undefined;
+}
+
+export interface UploadGrantRequest {
+    documentKey?: string;
+    fileName?: string | undefined;
+    size?: number;
+    sha256?: string | undefined;
+}
+
+export interface UploadGrantResponse {
+    token?: string | undefined;
+    uploadUrl?: string | undefined;
+    expiresUtc?: Date;
+    curl?: string | undefined;
 }
 
 /** A document currently routed to a specific user */

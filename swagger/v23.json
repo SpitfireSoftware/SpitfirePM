@@ -4,11 +4,11 @@
   "info": {
     "title": "sfPMS",
     "description": "Spitfire Project Management System",
-    "version": "2023.0.9821.19106"
+    "version": "2023.0.9833.36716"
   },
   "servers": [
     {
-      "url": "https://dev.spitfirepm.com:8443/sfPMS"
+      "url": "https://dev.spitfirepm.com:8443/sfpms"
     }
   ],
   "paths": {
@@ -8406,6 +8406,182 @@
           },
           "415": {
             "description": "Requires Multipart Content, meta data then file data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/upload-grant": {
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Grants one direct upload of a known file to a document",
+        "description": "Returns a short-lived token that lets the caller POST the raw file to api/catalog/upload-granted, for example with curl\r\n                                        straight from disk. The grant is bound to this user, the document, the file name, and the file's exact size and SHA-256;\r\n                                        the upload must start within 3 minutes and works once. An attachment of the same name gets a new revision, and is checked\r\n                                        out to this user for 5 minutes meanwhile.",
+        "operationId": "Catalog_PostUploadGrant",
+        "requestBody": {
+          "x-name": "grantRequest",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadGrantRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true,
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UploadGrantResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "File name, size or SHA-256 not acceptable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not currently authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No user identity, or the user may not attach files to this document now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Document not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An attachment of that name is checked out by someone else",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/upload-granted": {
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Attaches one file under an upload grant",
+        "description": "The body is the raw file (application/octet-stream), and the X-SF-Upload header carries the token from\r\n                                        api/catalog/upload-grant. The grant alone says who, which document and which file; nothing is taken from the URL.",
+        "operationId": "Catalog_PostGrantedUpload",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true,
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/XferFilesStatus"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not the granted file (size or SHA-256 differs), or is a partial (Content-Range) request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No grant, a grant that is not authentic, or one whose 3 minutes to start have passed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Document not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The grant has been used, or the document's attachments changed since it was issued",
             "content": {
               "application/json": {
                 "schema": {
@@ -46057,8 +46233,7 @@
         "required": [
           "DocType",
           "Product",
-          "OnDashboard",
-          "DirectInboundMode"
+          "OnDashboard"
         ],
         "properties": {
           "DocTypeKey": {
@@ -46068,17 +46243,20 @@
           },
           "DocType": {
             "type": "string",
-            "description": "Document type name",
+            "description": "Document type name; unique (AK_Table1).  Editable only on a custom (site) type.",
+            "maxLength": 50,
             "minLength": 1
           },
           "SiteName": {
             "type": "string",
             "description": "Site-specific display name",
+            "maxLength": 50,
             "nullable": true
           },
           "Product": {
             "type": "string",
-            "description": "Product this doc type belongs to",
+            "description": "Product this doc type belongs to (one character; 'S' for a site type)",
+            "maxLength": 1,
             "minLength": 1
           },
           "OnDashboard": {
@@ -46090,6 +46268,7 @@
           "OpenVia": {
             "type": "string",
             "description": "How the document opens",
+            "maxLength": 128,
             "nullable": true
           },
           "CheckCompliance": {
@@ -46103,7 +46282,7 @@
           },
           "NewFromDashboard": {
             "type": "boolean",
-            "description": "Allow new-from-dashboard",
+            "description": "Allow new-from-dashboard (\"Create on Project\")",
             "nullable": true
           },
           "PlanRoom": {
@@ -46116,7 +46295,7 @@
           },
           "Active": {
             "type": "boolean",
-            "description": "Active flag"
+            "description": "Active flag (Spitfire-wide)"
           },
           "SiteActive": {
             "type": "boolean",
@@ -46142,7 +46321,7 @@
             "type": "string",
             "description": "Direct inbound email mode (computed)",
             "maxLength": 12,
-            "minLength": 1
+            "nullable": true
           },
           "ItemAttachments": {
             "type": "boolean",
@@ -46163,6 +46342,15 @@
           "CreateFromParent": {
             "type": "boolean",
             "description": "Whether the document is created from its parent (computed)"
+          },
+          "CrossProjectNumbering": {
+            "type": "boolean",
+            "description": "Whether document numbers are unique across projects rather than per project (computed)"
+          },
+          "IsCustom": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "37471 - Read-only: true for a custom (site-defined) type, false for one Spitfire distributes.  The classic\ntool's \"Custom\" column (IsSiteDT): only a custom type may have its DocType name changed.  Not a DocTypeList\ncolumn; the controller fills it (sfDocTypeIdentifiers.DocTypeFromKey == _None)."
           },
           "ETag": {
             "type": "string",
@@ -53915,7 +54103,7 @@
       },
       "RuleEntry": {
         "type": "object",
-        "description": "A single rule.  Mirrors the RuleList table in LVData.xsd; consumed by the System Admin\nDashboard Rule Maintenance tool.  (Named RuleEntry to avoid a member/type-name clash.)",
+        "description": "A single rule (the classic tool's \"Rule Group\").  Mirrors the RuleList table in LVData.xsd; consumed by the System Admin\nDashboard Rule Maintenance tool.  (Named RuleEntry to avoid a member/type-name clash.)",
         "additionalProperties": false,
         "required": [
           "RuleName"
@@ -53928,22 +54116,40 @@
           },
           "RuleName": {
             "type": "string",
-            "description": "Rule name",
+            "description": "Rule name; unique (AK_xsfRule)",
+            "maxLength": 50,
             "minLength": 1
           },
           "FilterInfo": {
             "type": "string",
-            "description": "Filter info describing when the rule applies",
+            "description": "What the items' FilterValue holds, which decides the filter editor: DocTypeKey, AlertTypeKey, ComplianceTypeKey,\nVendorId, CodeSetFilter, Subtype, String, or empty for no filter.",
+            "maxLength": 50,
             "nullable": true
           },
           "ResultType": {
             "type": "string",
-            "description": "Result data type",
+            "description": "Result data type for every item of the rule (code set RuleResultType), or \"varies\" when the item's\ntest value decides it (see RuleItem.ResultType).",
+            "maxLength": 10,
             "nullable": true
           },
           "Description": {
             "type": "string",
-            "description": "Description",
+            "description": "Description (may hold HTML, in which case the classic tool refuses to edit the row)\n            Your site may allow fewer characters than the data model allows.\n            ",
+            "maxLength": 4096,
+            "nullable": true
+          },
+          "ItemCount": {
+            "type": "integer",
+            "readOnly": true,
+            "description": "37472 - Read-only: number of items under the rule.  Not a RuleList column; the controller fills it.",
+            "format": "int32",
+            "nullable": true
+          },
+          "WarningCount": {
+            "type": "integer",
+            "readOnly": true,
+            "description": "37472 - Read-only: number of validation issues across the rule's items (p_ValidateRuleEntries); the classic\ntool shows a warning icon on the rule when this is above zero.  Not a RuleList column; the controller fills it.",
+            "format": "int32",
             "nullable": true
           },
           "ETag": {
@@ -53955,7 +54161,7 @@
       },
       "RuleItem": {
         "type": "object",
-        "description": "A single rule item (test/result row under a rule).  Mirrors the RuleItems table in\nLVData.xsd; consumed by the System Admin Dashboard Rule Maintenance tool.",
+        "description": "A single rule item (test/result row under a rule).  Mirrors the RuleItems table in\nLVData.xsd; consumed by the System Admin Dashboard Rule Maintenance tool.\nAlternate key: RuleKey + TestValue + FilterValue + IsDistributed (AK_xsfRuleItem).",
         "additionalProperties": false,
         "required": [
           "TestValue"
@@ -53973,37 +54179,76 @@
           },
           "IsDistributed": {
             "type": "boolean",
-            "description": "Whether this item is distributed (computed)"
+            "description": "Whether Spitfire distributes this item.  A distributed item is never edited or deleted; a site overrides\nit with its own item of the same test and filter value."
           },
           "Immutable": {
             "type": "boolean",
-            "description": "Whether this item is immutable (computed)"
+            "description": "Whether a distributed item may not be overridden by a site item"
           },
           "TestValue": {
             "type": "string",
-            "description": "Value to test against",
+            "description": "Value to test against (the item's name within the rule).  A trailing \".NN\" marks a continuation of the\nsame item (result values longer than the column allow); must not begin with \"sf\".",
+            "maxLength": 64,
             "minLength": 1
           },
           "FilterValue": {
             "type": "string",
-            "description": "Filter value",
+            "description": "Filter value; its meaning (a doc type key, a vendor id, a code...) comes from RuleEntry.FilterInfo",
+            "maxLength": 64,
             "nullable": true
           },
           "ResultValue": {
             "type": "string",
-            "description": "Result value when the test matches",
+            "description": "Result value when the test matches; its format comes from ResultType",
+            "maxLength": 512,
             "nullable": true
           },
           "Purpose": {
             "type": "string",
-            "description": "Purpose / notes",
+            "description": "Purpose / notes\n            Your site may allow fewer characters than the data model allows.   \n            ",
+            "maxLength": 4096,
             "nullable": true
           },
           "Weight": {
             "type": "integer",
-            "description": "Evaluation weight (computed)",
+            "description": "Evaluation weight (computed: 2 when there is no filter value, +1 when distributed)",
             "format": "int32",
             "nullable": true
+          },
+          "ResultType": {
+            "type": "string",
+            "readOnly": true,
+            "description": "37472 - Read-only: the result type that applies to this item, which decides the result editor: the rule's\nResultType unless it is \"varies\", then the matching RuleItemValidation row's ResultType, then the\nRuleTestValueResultType display value, then \"String\" (the classic RowResultType).  Values include Boolean,\nDocTypeKey, LoginUserKey, JSON, Integer and the other names p_ValidateRuleEntries accepts.\nNot a RuleItems column; the controller fills it.",
+            "nullable": true
+          },
+          "FilterType": {
+            "type": "string",
+            "readOnly": true,
+            "description": "37472 - Read-only: the filter type that applies to this item (the matching RuleItemValidation row's\nFilterType, else the rule's FilterInfo, else \"String\"; the classic RowFilterType).\nNot a RuleItems column; the controller fills it.",
+            "nullable": true
+          },
+          "FilterValue_dv": {
+            "type": "string",
+            "readOnly": true,
+            "description": "37472 - Read-only: display text for FilterValue when it is a key (doc type site name, alert type name,\ncompliance type name, vendor name); otherwise null.  Not a RuleItems column; the controller fills it.",
+            "nullable": true
+          },
+          "ResultValue_dv": {
+            "type": "string",
+            "readOnly": true,
+            "description": "37472 - Read-only: display text for ResultValue when it is a key (doc type site name, user or role name);\notherwise null.  Not a RuleItems column; the controller fills it.",
+            "nullable": true
+          },
+          "Warning": {
+            "type": "string",
+            "readOnly": true,
+            "description": "37472 - Read-only: the first validation issue p_ValidateRuleEntries reports for the item, with \"...\" appended\nwhen there are more; empty when the item is valid (the classic warning icon).  Not a RuleItems column; the\ncontroller fills it, and only after a save (an unsaved edit shows \"Save to revalidate\").",
+            "nullable": true
+          },
+          "CanContinue": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "37472 - Read-only: true when the item may be continued (a \".NN\" item added to carry the rest of a long result\nvalue: the rule's validation row allows continuations and this is the last one).  Not a RuleItems column;\nthe controller fills it (the classic CanContinueItem)."
           },
           "ETag": {
             "type": "string",
@@ -55769,6 +56014,50 @@
           "ETag": {
             "type": "string",
             "description": "eTag",
+            "nullable": true
+          }
+        }
+      },
+      "UploadGrantRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "documentKey": {
+            "type": "string",
+            "format": "guid"
+          },
+          "fileName": {
+            "type": "string",
+            "nullable": true
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "UploadGrantResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string",
+            "nullable": true
+          },
+          "uploadUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiresUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "curl": {
+            "type": "string",
             "nullable": true
           }
         }
@@ -57613,22 +57902,22 @@
       "name": "Document"
     },
     {
+      "name": "Contact"
+    },
+    {
       "name": "Project"
-    },
-    {
-      "name": "Excel"
-    },
-    {
-      "name": "Config"
     },
     {
       "name": "Catalog"
     },
     {
-      "name": "Contact"
+      "name": "Config"
     },
     {
       "name": "Account"
+    },
+    {
+      "name": "Excel"
     }
   ]
 }
