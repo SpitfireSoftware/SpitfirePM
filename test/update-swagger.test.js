@@ -22,3 +22,11 @@ test("normalize refuses a document without paths so the snapshot is never overwr
     assert.throws(() => normalize({ message: "login required" }), /paths/);
     assert.throws(() => normalize(null), /paths/);
 });
+
+test("normalize lowercases the server URL so a refresh does not flip the generated baseUrl", () => {
+    const doc = normalize({ openapi: "3.0.0", paths: {}, servers: [{ url: "https://dev.spitfirepm.com:8443/SFPMS" }] });
+    assert.equal(doc.servers[0].url, "https://dev.spitfirepm.com:8443/sfpms");
+    const v2 = normalize({ swagger: "2.0", paths: {}, host: "Dev.SpitfirePM.com", basePath: "/sfPMS" });
+    assert.equal(v2.host, "dev.spitfirepm.com");
+    assert.equal(v2.basePath, "/sfpms");
+});

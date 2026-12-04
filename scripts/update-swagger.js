@@ -10,13 +10,16 @@
 // emits. (JavaScript itself orders integer-like keys numerically, so the response-code keys of
 // every operation come out ascending; the generated status branches are exclusive, so that only
 // changes the order of a few union types in the output.)
+// Server URLs (openapi 3 `servers[].url`, swagger 2 `host`/`basePath`) are lowercased: the server
+// echoes back whatever case the request used (/sfPMS, /SFPMS), and that URL becomes the default
+// baseUrl in every generated client, so an unnormalized refresh flips ~20 lines of SwaggerClients.ts.
 // The file is replaced only after the whole document has been fetched and parsed; a non-200
 // response, a non-JSON body or a document without `paths` leaves the snapshot untouched.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
 
-const DEFAULT_URL = "https://dev.spitfirepm.com:8443/SFPMS/swagger/v23/swagger.json";
+const DEFAULT_URL = "https://dev.spitfirepm.com:8443/sfpms/swagger/v23/swagger.json";
 const TARGET = path.join(__dirname, "..", "swagger", "v23.json");
 
 function sortedCopy(obj) {
@@ -25,12 +28,19 @@ function sortedCopy(obj) {
     return result;
 }
 
-/** Sorts the top-level keys of paths and of the schema collection; everything else is left as served. */
+/** Sorts the top-level keys of paths and of the schema collection and lowercases the server URL; everything else is left as served. */
 function normalize(document) {
     if (!document || typeof document !== "object" || !document.paths || typeof document.paths !== "object") {
         throw new Error("document has no `paths` object; refusing to overwrite the snapshot");
     }
     document.paths = sortedCopy(document.paths);
+    if (Array.isArray(document.servers)) {                                              // openapi 3
+        for (const server of document.servers) {
+            if (server && typeof server.url === "string") server.url = server.url.toLowerCase();
+        }
+    }
+    if (typeof document.host === "string") document.host = document.host.toLowerCase(); // swagger 2
+    if (typeof document.basePath === "string") document.basePath = document.basePath.toLowerCase();
     if (document.definitions && typeof document.definitions === "object") {            // swagger 2
         document.definitions = sortedCopy(document.definitions);
     }
